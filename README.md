@@ -3,10 +3,10 @@
 A tiny, ad-free home screen for Android TV / Google TV boxes, built for the Xiaomi TV Box S (2nd gen) but should run on any Android TV 6.0+.
 
 - **Lightweight:** about 45 KB, no libraries, around half the RAM of popular third-party TV launchers.
-- **Modern:** the focused app's artwork becomes a soft, full-screen backdrop, with its name as a large title. Cards grow with a white ring and an accent glow; the focused row settles mid-screen so nothing gets cut off. Glass chips show Wi-Fi status (OK opens network settings), night light and settings.
+- **Calm, dark and square:** a midnight-blue screen edge to edge, with cool white text and square tiles. The focused app's artwork turns into soft blue moonlight behind everything, and its name shows as a large, light title. The focused card grows and gets a sharp accent ring at once; the focused row settles mid-screen so nothing gets cut off. Square buttons at the top show Wi-Fi status (OK opens network settings), night light and settings.
 - **Night light and brightness, system-wide:** a warmth slider, strength and extra dimming beyond what the TV allows, plus a schedule. A before/after preview sits next to the sliders. It works like Twilight or f.lux, by drawing a warm see-through layer over every app.
 - **Accessible:** every option works with a D-pad. There are three text sizes, three card sizes, a reduce-motion mode, high-contrast focus states and screen-reader labels.
-- **Customizable:** six accent colors, four backgrounds (Dynamic, Aurora, Midnight, Pure black), 12/24-hour clock and app names always or on focus. You can pin, reorder and hide any app.
+- **Customizable:** six accent colors (Azure, Teal, Violet, Rose, Amber, Lime), four backgrounds (Dynamic, Aurora, Midnight, Pure black), 12/24-hour clock and app names always or on focus. You can pin, reorder and hide any app.
 - **No ads, no tracking, no network access.** Permissions: network status (for the Wi-Fi chip), and display-over-other-apps plus start-at-boot for the night light.
 
 ## Using it

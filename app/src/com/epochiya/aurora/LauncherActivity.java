@@ -49,7 +49,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
     private ArtView art;
     private ScrollView scroll;
     private LinearLayout content;
-    private TextView greeting, clock, date, networkLabel, heroTitle, heroHint;
+    private TextView clock, date, networkLabel, heroTitle, heroHint;
     private ImageView networkIcon, moonIcon;
     private View firstCard;
     private List<AppEntry> apps = new ArrayList<>();
@@ -82,7 +82,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         prefs = new Prefs(this);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0A0D16);
+        root.setBackgroundColor(Ui.PAPER);
         aurora = new AuroraView(this);
         root.addView(aurora, MATCH, MATCH);
         art = new ArtView(this);
@@ -176,9 +176,8 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         builtRev = prefs.rev();
         ui = new Ui(this, prefs);
         int accent = prefs.accentColor();
-        int background = prefs.get(Prefs.BACKGROUND) % Prefs.BACKGROUND_NAMES.length;
-        aurora.configure(background <= 1 ? 0 : background - 1, accent, prefs.reduceMotion());
-        art.setEnabledArt(background == 0);
+        aurora.configure(prefs.backdropMode(), accent, prefs.reduceMotion());
+        art.setEnabledArt(prefs.dynamicArt(), prefs.reduceMotion());
 
         View focused = getCurrentFocus();
         if (focusTag == null && focused != null && focused.getTag() instanceof String) {
@@ -191,13 +190,13 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         content.setPadding(side, ui.dp(28), side, ui.dp(200));
         content.addView(header(accent));
 
-        heroTitle = ui.text(34, Color.WHITE, false);
-        heroTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heroTitle = ui.display(44);
         heroTitle.setSingleLine();
-        heroTitle.setPadding(0, ui.dp(26), 0, 0);
+        heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heroTitle.setPadding(0, ui.dp(36), 0, 0);
         content.addView(heroTitle);
-        heroHint = ui.text(14, 0x99FFFFFF, false);
-        heroHint.setText("OK to open · hold OK for options");
+        heroHint = ui.label("Hold OK for options");
+        heroHint.setPadding(0, ui.dp(10), 0, 0);
         content.addView(heroHint);
 
         Map<String, AppEntry> byKey = new HashMap<>();
@@ -216,7 +215,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
 
         if (favorites.isEmpty()) {
             content.addView(ui.sectionTitle("Favorites"));
-            TextView hint = ui.text(15, 0x99FFFFFF, false);
+            TextView hint = ui.text(16, Ui.MUTED, false);
             hint.setText("Hold OK on any app (or press Menu) to pin it here.");
             hint.setPadding(0, ui.dp(8), 0, ui.dp(16));
             content.addView(hint);
@@ -262,12 +261,10 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
 
         LinearLayout time = new LinearLayout(this);
         time.setOrientation(LinearLayout.VERTICAL);
-        greeting = ui.text(15, accent, true);
-        clock = ui.text(46, Color.WHITE, false);
-        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        clock.setIncludeFontPadding(false);
-        date = ui.text(15, 0xB3FFFFFF, false);
-        time.addView(greeting);
+        clock = ui.display(56);
+        clock.setFontFeatureSettings("tnum");
+        date = ui.text(16, Ui.MUTED, false);
+        date.setPadding(0, ui.dp(8), 0, 0);
         time.addView(clock);
         time.addView(date);
         header.addView(time, new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -300,20 +297,21 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         LinearLayout c = new LinearLayout(this);
         c.setGravity(Gravity.CENTER_VERTICAL);
         c.setFocusable(true);
+        Ui.noDefaultHighlight(c);
         c.setClickable(true);
-        c.setBackground(ui.focusBackground(prefs.accentColor(), 26));
+        c.setBackground(ui.focusBackground(prefs.accentColor()));
         int pad = ui.dp(label == null ? 13 : 18);
         c.setPadding(label == null ? pad : ui.dp(16), ui.dp(12), pad, ui.dp(12));
         ImageView i = new ImageView(this);
         i.setImageResource(icon);
         i.setDuplicateParentStateEnabled(true);
-        i.setImageTintList(Ui.focusText(Color.WHITE));
+        i.setImageTintList(Ui.focusText(Ui.INK));
         c.addView(i, new LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)));
         if (label != null) {
-            TextView t = ui.text(15, Color.WHITE, true);
+            TextView t = ui.text(16, Ui.INK, true);
             t.setText(label);
             t.setDuplicateParentStateEnabled(true);
-            t.setTextColor(Ui.focusText(Color.WHITE));
+            t.setTextColor(Ui.focusText(Ui.INK));
             t.setPadding(ui.dp(10), 0, 0, 0);
             c.addView(t);
         }
@@ -407,7 +405,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         }
         prefs.set(Prefs.NL_ON, prefs.get(Prefs.NL_ON) == 1 ? 0 : 1);
         NightLight.sync(this);
-        Toast.makeText(this, prefs.get(Prefs.NL_ON) == 1 ? "Night light on · hold OK for settings" : "Night light off",
+        Toast.makeText(this, prefs.get(Prefs.NL_ON) == 1 ? "Night light on. Hold OK for settings." : "Night light off",
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -473,8 +471,6 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
         boolean twentyFour = mode == 2 || (mode == 0 && DateFormat.is24HourFormat(this));
         clock.setText(DateFormat.format(twentyFour ? "HH:mm" : "h:mm", now));
         date.setText(DateFormat.format("EEEE, MMMM d", now));
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        greeting.setText(hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
 
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         NetworkCapabilities caps = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
@@ -496,7 +492,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
 
         boolean night = prefs.get(Prefs.NL_ON) == 1;
         moonIcon.setImageTintList(night
-                ? new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{Ui.INK, 0xFFFBBF24})
-                : Ui.focusText(Color.WHITE));
+                ? new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{Ui.ACCENT_INK, prefs.accentColor()})
+                : Ui.focusText(Ui.INK));
     }
 }

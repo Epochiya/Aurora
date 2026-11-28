@@ -32,6 +32,7 @@ public class SettingsActivity extends Activity {
         prefs = new Prefs(this);
 
         FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.PAPER);
         aurora = new AuroraView(this);
         root.addView(aurora, MATCH, MATCH);
         ScrollView scroll = new ScrollView(this);
@@ -59,18 +60,18 @@ public class SettingsActivity extends Activity {
     private void build() {
         Ui ui = new Ui(this, prefs);
         int accent = prefs.accentColor();
-        aurora.configure(prefs.get(Prefs.BACKGROUND), accent, prefs.reduceMotion());
+        aurora.configure(prefs.backdropMode(), accent, prefs.reduceMotion());
         list.removeAllViews();
         rowCount = 0;
         int side = ui.dp(160);
         list.setPadding(side, ui.dp(40), side, ui.dp(40));
 
-        TextView title = ui.text(34, Color.WHITE, false);
+        TextView title = ui.display(44);
         title.setText("Customize");
         list.addView(title);
-        TextView subtitle = ui.text(15, 0x99FFFFFF, false);
+        TextView subtitle = ui.text(16, Ui.MUTED, false);
         subtitle.setText("Changes apply instantly. On the home screen, hold OK on any app to pin, reorder or hide it.");
-        subtitle.setPadding(0, ui.dp(6), 0, ui.dp(20));
+        subtitle.setPadding(0, ui.dp(12), 0, ui.dp(24));
         list.addView(subtitle);
 
         option(ui, accent, "Accent color", Prefs.ACCENT, Prefs.ACCENT_NAMES);
@@ -85,7 +86,7 @@ public class SettingsActivity extends Activity {
                 v -> startActivity(new Intent(this, NightLightActivity.class)));
 
         int hidden = prefs.hidden().size();
-        row(ui, accent, "Hidden apps", hidden == 0 ? "None" : hidden + " hidden · OK to show all",
+        row(ui, accent, "Hidden apps", hidden == 0 ? "None" : hidden + " hidden, OK shows them",
                 v -> prefs.setHidden(new HashSet<String>()));
         row(ui, accent, "Android settings", "Open",
                 v -> startActivity(new Intent(Settings.ACTION_SETTINGS)));
@@ -103,22 +104,23 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setFocusable(true);
+        Ui.noDefaultHighlight(row);
         row.setClickable(true);
         row.setTag("row" + index);
-        row.setBackground(ui.focusBackground(accent, 16));
+        row.setBackground(ui.focusBackground(accent));
         row.setPadding(ui.dp(22), ui.dp(14), ui.dp(22), ui.dp(14));
         row.setContentDescription(name + ": " + value);
 
-        TextView label = ui.text(18, Color.WHITE, false);
+        TextView label = ui.text(18, Ui.INK, false);
         label.setText(name);
         label.setDuplicateParentStateEnabled(true);
-        label.setTextColor(Ui.focusText(Color.WHITE));
+        label.setTextColor(Ui.focusText(Ui.INK));
         row.addView(label, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
-        TextView current = ui.text(16, accent, true);
+        TextView current = ui.text(16, Ui.MUTED, true);
         current.setText(value);
         current.setDuplicateParentStateEnabled(true);
-        current.setTextColor(Ui.focusText(accent));
+        current.setTextColor(Ui.focusText(Ui.MUTED));
         row.addView(current);
 
         row.setOnClickListener(v -> {
@@ -127,7 +129,7 @@ public class SettingsActivity extends Activity {
             build();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.bottomMargin = ui.dp(8);
+        lp.bottomMargin = ui.dp(2);
         list.addView(row, lp);
     }
 }

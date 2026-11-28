@@ -29,8 +29,8 @@ final class Prefs {
     static final String[] INT_KEYS = {ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND, CLOCK, LABELS, MOTION,
             NL_ON, NL_WARMTH, NL_STRENGTH, NL_DIM, NL_SCHEDULE};
 
-    static final int[] ACCENT_COLORS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFFB7185, 0xFFFBBF24, 0xFFA3E635};
-    static final String[] ACCENT_NAMES = {"Teal", "Blue", "Violet", "Rose", "Amber", "Lime"};
+    static final int[] ACCENT_COLORS = {Ui.AZURE, Ui.TEAL, Ui.VIOLET, Ui.ROSE, Ui.AMBER, Ui.LIME};
+    static final String[] ACCENT_NAMES = {"Azure", "Teal", "Violet", "Rose", "Amber", "Lime"};
     static final String[] CARD_SIZE_NAMES = {"Compact", "Comfortable", "Large"};
     static final String[] TEXT_SIZE_NAMES = {"Default", "Large", "Extra large"};
     static final String[] BACKGROUND_NAMES = {"Dynamic", "Aurora", "Midnight", "Pure black"};
@@ -81,6 +81,16 @@ final class Prefs {
 
     float textScale() {
         return TEXT_SCALES[get(TEXT_SIZE) % TEXT_SCALES.length];
+    }
+
+    /** AuroraView mode for the chosen background: Dynamic and Midnight are flat midnight, Aurora drifts, Pure black. */
+    int backdropMode() {
+        int b = get(BACKGROUND) % BACKGROUND_NAMES.length;
+        return b == 1 ? AuroraView.AURORA : b == 3 ? AuroraView.BLACK : AuroraView.MIDNIGHT;
+    }
+
+    boolean dynamicArt() {
+        return get(BACKGROUND) % BACKGROUND_NAMES.length == 0;
     }
 
     boolean reduceMotion() {
