@@ -228,6 +228,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
             strip.setPadding(0, ui.dp(22), 0, ui.dp(22));
             LinearLayout row = new LinearLayout(this);
             row.setClipChildren(false);
+                row.setClipToPadding(false);
             int favoriteWidth = Math.round(cardWidth * 1.45f);
             for (AppEntry a : favorites) row.addView(card(a, favoriteWidth, accent, "fav:" + a.key), cardParams(gap));
             strip.addView(row);
@@ -243,6 +244,7 @@ public class LauncherActivity extends Activity implements AppCard.FocusListener 
             if (i % columns == 0) {
                 row = new LinearLayout(this);
                 row.setClipChildren(false);
+                row.setClipToPadding(false);
                 row.setPadding(0, ui.dp(16), 0, ui.dp(8));
                 content.addView(row);
             }

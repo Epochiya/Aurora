@@ -67,13 +67,27 @@ final class AppCard extends LinearLayout {
         if (labelsOnFocus) label.setAlpha(0f);
         addView(label, new LayoutParams(width, LayoutParams.WRAP_CONTENT));
 
-        final GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(ui.dp(16));
-        ring.setStroke(ui.dp(3), Color.WHITE);
+        // Thick accent ring with a thin white inner edge: visible on dark, white and colorful banners alike.
+        GradientDrawable outer = new GradientDrawable();
+        outer.setCornerRadius(ui.dp(16));
+        outer.setStroke(ui.dp(5), accent);
+        GradientDrawable inner = new GradientDrawable();
+        inner.setCornerRadius(ui.dp(11));
+        inner.setStroke(ui.dp(2), Color.WHITE);
+        final android.graphics.drawable.LayerDrawable ring =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{outer, inner});
+        int inset = ui.dp(5);
+        ring.setLayerInset(1, inset, inset, inset, inset);
         final float lift = ui.dp(18);
 
+        // Pointing at a card (Synced's touchpad pointer, or a mouse) selects it, like moving there with the D-pad.
+        setOnHoverListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_HOVER_ENTER && !isFocused()) requestFocus();
+            return false;
+        });
+
         setOnFocusChangeListener((v, focused) -> {
-            float scale = focused ? (reduceMotion ? 1.04f : 1.1f) : 1f;
+            float scale = focused ? (reduceMotion ? 1.06f : 1.13f) : 1f;
             if (reduceMotion) {
                 setScaleX(scale);
                 setScaleY(scale);
