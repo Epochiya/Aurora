@@ -6,9 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.AURORA_KEYSTORE_B64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,3 +50,15 @@ jobs:
           name: Aurora
           path: build/*.apk
           if-no-files-found: error
+
+      # Releases must always be signed with the same key, or the TV refuses the update. So publish only
+      # when the permanent key is configured (repository secrets AURORA_KEYSTORE_B64 + AURORA_KS_PASS).
+      - name: Publish release
+        if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v2.${{ github.run_number }}"
+          gh release create "$TAG" build/Aurora.apk --title "Aurora $TAG (TV)" \
+            --notes "Aurora home screen for Android TV / Google TV. Install on the TV." \
+            --target "${{ github.sha }}" --latest
