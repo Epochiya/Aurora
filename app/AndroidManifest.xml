@@ -6,6 +6,10 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Only for "From your phone": a page on the home network, open only while that screen is showing. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only for "From TV storage": to list the pictures saved on the TV. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <!-- Night light: a warm, see-through layer drawn over other apps, restored after reboot. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -56,6 +60,14 @@
 
         <activity
             android:name=".NightLightActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".StoragePickerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".UploadActivity"
             android:exported="false" />
 
         <service

@@ -2,12 +2,15 @@
 
 A tiny, ad-free home screen for Android TV / Google TV boxes, built for the Xiaomi TV Box S (2nd gen) but should run on any Android TV 6.0+.
 
-- **Lightweight:** about 45 KB, no libraries, around half the RAM of popular third-party TV launchers.
-- **Calm, dark and square:** a midnight-blue screen edge to edge, with cool white text and square tiles. The focused app's artwork turns into soft blue moonlight behind everything, and its name shows as a large, light title. The focused card grows and gets a sharp accent ring at once; the focused row settles mid-screen so nothing gets cut off. Square buttons at the top show Wi-Fi status (OK opens network settings), night light and settings.
-- **Night light and brightness, system-wide:** a warmth slider, strength and extra dimming beyond what the TV allows, plus a schedule. A before/after preview sits next to the sliders. It works like Twilight or f.lux, by drawing a warm see-through layer over every app.
-- **Accessible:** every option works with a D-pad. There are three text sizes, three card sizes, a reduce-motion mode, high-contrast focus states and screen-reader labels.
-- **Customizable:** six accent colors (Azure, Teal, Violet, Rose, Amber, Lime), four backgrounds (Dynamic, Aurora, Midnight, Pure black), 12/24-hour clock and app names always or on focus. You can pin, reorder and hide any app.
-- **No ads, no tracking, no network access.** Permissions: network status (for the Wi-Fi chip), and display-over-other-apps plus start-at-boot for the night light.
+- **Lightweight:** no libraries, around half the RAM of popular third-party TV launchers.
+- **Six layouts:** Carousel (a console-style shelf), Dock (a big clock and a dock of favorites), Tiles (a tiling dashboard), Grid (every app at once), Minimal (just a clock and a few favorites) and HUD (a futuristic dial with your favorites orbiting the clock).
+- **Five styles:** Glass (frosted panels over your wallpaper), Terminal (monospace panels labelled in their borders), Neon, Daylight (light) and Phosphor (green screen), each with six accent colors and any of seven font families.
+- **Eight clock designs:** Thin, Stacked, Minimal, Terminal, Analog, Words, Ring and Flip, placed left, center or right.
+- **Your own backgrounds:** pick a picture saved on the TV, or send one from your phone over your home Wi-Fi. Blur and dim are adjustable. Built-in backgrounds are Nebula, Solid and Pure black.
+- **Smooth and sharp:** rows glide, cards spring forward with a glow, apps zoom open from their card, and app artwork is loaded at the highest resolution each app ships. Reduce motion turns all animation off.
+- **Night light and brightness, system-wide:** a warmth slider, strength and extra dimming beyond what the TV allows, plus a schedule, with a before/after preview. It works like Twilight or f.lux, by drawing a warm see-through layer over every app.
+- **Accessible:** every option works with a D-pad, with live previews in Customize. There are three text sizes, three card sizes, high-contrast focus rings and screen-reader labels.
+- **No ads, no tracking.** Aurora only uses the network while the "From your phone" screen is open: it then serves a one-page upload form on your home network, protected by a 4-digit code that locks after five wrong tries, and closes it when you leave that screen. Permissions: network (for that upload page and the Wi-Fi chip), reading photos (only when you choose "From TV storage"), and display-over-other-apps plus start-at-boot for the night light.
 
 ## Using it
 
@@ -42,7 +45,7 @@ On Google TV, the stock launcher may need to be disabled before the Home button 
 adb shell am broadcast -n com.epochiya.aurora/.ConfigReceiver --es favorites com.example.one,com.example.two --ei accent 2
 ```
 
-Keys: `favorites` (package names, in order), `accent` 0-5, `cardSize` 0-2, `textSize` 0-2, `background` 0-3, `nightLight` 0-1, `nlWarmth` / `nlStrength` / `nlDim` 0-100, `nlSchedule` 0-3, `clock` 0-2, `labels` 0-1, `reduceMotion` 0-1.
+Keys: `favorites` (package names, in order), `style` 0-4, `font` 0-6, `layout` 0-5, `clockDesign` 0-7, `clockPos` 0-2, `accent` 0-5, `cardSize` 0-2, `textSize` 0-2, `wallpaper` 0-3, `bgBlur` 0-2, `bgDim` 0-3, `nightLight` 0-1, `nlWarmth` / `nlStrength` / `nlDim` 0-100, `nlSchedule` 0-3, `clock` 0-2, `labels` 0-1, `reduceMotion` 0-1.
 Only the ADB shell can send this, because the receiver requires the `DUMP` permission.
 
 ## Build

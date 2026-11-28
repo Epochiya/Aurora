@@ -39,13 +39,16 @@ public class NightLightActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
         ui = new Ui(this, prefs);
-        int accent = prefs.accentColor();
+        int accent = ui.accent;
 
         FrameLayout root = new FrameLayout(this);
-        AuroraView bg = new AuroraView(this);
-        bg.configure(AuroraView.MIDNIGHT, accent, true);
+        LauncherActivity.Backdrop bg = new LauncherActivity.Backdrop(this);
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        ui.wallpaper = Wallpaper.current(this, prefs, ui, dm.widthPixels, dm.heightPixels);
+        bg.set(ui.wallpaper);
         root.addView(bg, MATCH, MATCH);
-        root.setBackgroundColor(Ui.PAPER);
+        root.setBackgroundColor(ui.s.canvas);
 
         LinearLayout columns = new LinearLayout(this);
         columns.setPadding(ui.dp(56), ui.dp(32), ui.dp(56), ui.dp(24));
@@ -58,16 +61,16 @@ public class NightLightActivity extends Activity {
         leftScroll.addView(left);
         columns.addView(leftScroll, new LinearLayout.LayoutParams(0, MATCH, 1.05f));
 
-        TextView title = ui.display(40);
+        TextView title = ui.heading(40);
         title.setText("Night light & brightness");
         left.addView(title);
-        TextView sub = ui.text(16, Ui.MUTED, false);
+        TextView sub = ui.text(16, ui.s.muted, false);
         sub.setText("Warms the whole screen to cut blue light, and dims it further than the TV can.");
         sub.setPadding(0, ui.dp(12), 0, ui.dp(22));
         left.addView(sub);
 
-        warning = ui.text(16, Ui.ACCENT_INK, true);
-        warning.setBackground(ui.surface(Ui.INK_2));
+        warning = ui.text(16, Ui.WARN_INK, true);
+        warning.setBackground(ui.surface(Ui.NIGHT_ON, ui.s.rControl >= 999 ? 16 : 0, 0));
         warning.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
         warning.setText("Aurora needs \"Display over other apps\". Press OK here to open that setting.");
         warning.setFocusable(true);
@@ -136,14 +139,14 @@ public class NightLightActivity extends Activity {
 
     private TextView valueRow(LinearLayout parent, String name, Runnable onClick) {
         LinearLayout row = row(parent);
-        TextView label = ui.text(18, Ui.INK, false);
+        TextView label = ui.text(18, ui.s.fg, false);
         label.setText(name);
         label.setDuplicateParentStateEnabled(true);
-        label.setTextColor(Ui.focusText(Ui.INK));
+        label.setTextColor(ui.focusText(ui.s.fg));
         row.addView(label, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        TextView value = ui.text(16, Ui.MUTED, true);
+        TextView value = ui.text(16, ui.s.muted, true);
         value.setDuplicateParentStateEnabled(true);
-        value.setTextColor(Ui.focusText(Ui.MUTED));
+        value.setTextColor(ui.focusText(ui.s.muted));
         row.addView(value);
         row.setOnClickListener(v -> onClick.run());
         return value;
@@ -153,18 +156,18 @@ public class NightLightActivity extends Activity {
         LinearLayout row = row(parent);
         row.setOrientation(LinearLayout.VERTICAL);
         LinearLayout top = new LinearLayout(this);
-        TextView label = ui.text(18, Ui.INK, false);
+        TextView label = ui.text(18, ui.s.fg, false);
         label.setText(name);
         label.setDuplicateParentStateEnabled(true);
-        label.setTextColor(Ui.focusText(Ui.INK));
+        label.setTextColor(ui.focusText(ui.s.fg));
         top.addView(label, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        TextView value = ui.text(16, Ui.MUTED, true);
+        TextView value = ui.text(16, ui.s.muted, true);
         value.setDuplicateParentStateEnabled(true);
-        value.setTextColor(Ui.focusText(Ui.MUTED));
+        value.setTextColor(ui.focusText(ui.s.muted));
         top.addView(value);
         top.setDuplicateParentStateEnabled(true);
         row.addView(top);
-        SliderView bar = new SliderView(this, accent);
+        SliderView bar = new SliderView(this, ui);
         bar.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(MATCH, ui.dp(16));
         blp.topMargin = ui.dp(8);
@@ -193,7 +196,7 @@ public class NightLightActivity extends Activity {
         row.setFocusable(true);
         Ui.noDefaultHighlight(row);
         row.setClickable(true);
-        row.setBackground(ui.focusBackground(prefs.accentColor()));
+        row.setBackground(ui.focusBackground(ui.s.glass ? 18 : 0));
         row.setPadding(ui.dp(22), ui.dp(11), ui.dp(22), ui.dp(11));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.bottomMargin = ui.dp(2);
@@ -201,17 +204,19 @@ public class NightLightActivity extends Activity {
         return row;
     }
 
-    /** A square track with a filled part and a bar knob. Turns dark when its row is focused (accent background). */
+    /** A rounded track with a filled part and a round knob. Turns dark when its row is focused (accent background). */
     static final class SliderView extends View {
         private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Ui ui;
         private final int accent;
         private int value;
 
-        SliderView(Context c, int accent) {
+        SliderView(Context c, Ui ui) {
             super(c);
-            this.accent = accent;
+            this.ui = ui;
+            this.accent = ui.accent;
         }
 
         void setValue(int v) {
@@ -229,14 +234,14 @@ public class NightLightActivity extends Activity {
         protected void onDraw(Canvas canvas) {
             boolean focused = isFocused() || ((View) getParent()).isFocused();
             float h = getHeight(), w = getWidth(), r = h / 2f, th = h * 0.38f;
-            track.setColor(focused ? (0x40000000 | (Ui.ACCENT_INK & 0xFFFFFF)) : Ui.RULE_2);
-            fill.setColor(focused ? Ui.ACCENT_INK : accent);
-            knob.setColor(focused ? Ui.ACCENT_INK : Ui.INK);
+            track.setColor(focused ? Ui.withAlpha(ui.s.onAccent, 0x55) : ui.s.panelBorder);
+            fill.setColor(focused ? ui.s.onAccent : accent);
+            knob.setColor(focused ? ui.s.onAccent : ui.s.fg);
             float cy = h / 2f;
             float x = r + (w - 2 * r) * value / 100f;
-            canvas.drawRect(r, cy - th / 2, w - r, cy + th / 2, track);
-            canvas.drawRect(r, cy - th / 2, x, cy + th / 2, fill);
-            canvas.drawRect(x - r * 0.5f, 0, x + r * 0.5f, h, knob);
+            canvas.drawRoundRect(new RectF(r, cy - th / 2, w - r, cy + th / 2), th, th, track);
+            canvas.drawRoundRect(new RectF(r, cy - th / 2, x, cy + th / 2), th, th, fill);
+            canvas.drawCircle(x, cy, r * 0.85f, knob);
         }
     }
 
@@ -278,7 +283,7 @@ public class NightLightActivity extends Activity {
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), r = Ui.RADIUS;
+            float w = getWidth(), h = getHeight(), r = 16f * getResources().getDisplayMetrics().density;
             Path clip = new Path();
             rect.set(0, 0, w, h);
             clip.addRoundRect(rect, r, r, Path.Direction.CW);
@@ -308,7 +313,7 @@ public class NightLightActivity extends Activity {
             if (tintAlpha > 0) c.drawColor((tintAlpha << 24) | (tint & 0xFFFFFF));
             if (dimAlpha > 0) c.drawColor(dimAlpha << 24);
             c.restore();
-            paint.setColor(Ui.INK);
+            paint.setColor(Ui.SCENE_PAGE);
             c.drawRect(w / 2f - 1.5f, 0, w / 2f + 1.5f, h, paint);
             c.restore();
         }

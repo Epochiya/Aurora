@@ -14,10 +14,17 @@ import java.util.Set;
 /** All customization lives here. Every write bumps "rev" so open screens know to rebuild. */
 final class Prefs {
     static final String REV = "rev";
+    static final String STYLE = "style";
+    static final String LAYOUT = "layout";
+    static final String CLOCK_DESIGN = "clockDesign";
+    static final String CLOCK_POS = "clockPos";
+    static final String FONT = "font";
     static final String ACCENT = "accent";
     static final String CARD_SIZE = "cardSize";
     static final String TEXT_SIZE = "textSize";
-    static final String BACKGROUND = "background";
+    static final String BACKGROUND = "wallpaper";
+    static final String BG_BLUR = "bgBlur";
+    static final String BG_DIM = "bgDim";
     static final String CLOCK = "clock";
     static final String LABELS = "labels";
     static final String MOTION = "reduceMotion";
@@ -26,27 +33,36 @@ final class Prefs {
     static final String NL_STRENGTH = "nlStrength";
     static final String NL_DIM = "nlDim";
     static final String NL_SCHEDULE = "nlSchedule";
-    static final String[] INT_KEYS = {ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND, CLOCK, LABELS, MOTION,
-            NL_ON, NL_WARMTH, NL_STRENGTH, NL_DIM, NL_SCHEDULE};
+    static final String[] INT_KEYS = {STYLE, FONT, LAYOUT, CLOCK_DESIGN, CLOCK_POS, ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND,
+            BG_BLUR, BG_DIM, CLOCK, LABELS, MOTION, NL_ON, NL_WARMTH, NL_STRENGTH, NL_DIM, NL_SCHEDULE};
 
-    static final int[] ACCENT_COLORS = {Ui.AZURE, Ui.TEAL, Ui.VIOLET, Ui.ROSE, Ui.AMBER, Ui.LIME};
-    static final String[] ACCENT_NAMES = {"Azure", "Teal", "Violet", "Rose", "Amber", "Lime"};
+    static final int CAROUSEL = 0, DOCK = 1, TILES = 2, GRID = 3, MINIMAL = 4, HUD = 5;
+    static final String[] LAYOUT_NAMES = {"Carousel", "Dock", "Tiles", "Grid", "Minimal", "HUD"};
+    static final String[] CLOCK_DESIGN_NAMES = {"Thin", "Stacked", "Minimal", "Terminal", "Analog", "Words", "Ring", "Flip"};
+    static final String[] CLOCK_POS_NAMES = {"Left", "Center", "Right"};
     static final String[] CARD_SIZE_NAMES = {"Compact", "Comfortable", "Large"};
     static final String[] TEXT_SIZE_NAMES = {"Default", "Large", "Extra large"};
-    static final String[] BACKGROUND_NAMES = {"Dynamic", "Aurora", "Midnight", "Pure black"};
+    static final String[] BG_BLUR_NAMES = {"None", "Soft", "Strong"};
+    static final int[] BG_DIM_STEPS = {0, 20, 40, 60};
     static final String[] SCHEDULE_NAMES = {"Always on", "8 PM to 7 AM", "10 PM to 7 AM", "Midnight to 7 AM"};
     static final int[][] SCHEDULE_HOURS = {null, {20, 7}, {22, 7}, {0, 7}};
     static final String[] CLOCK_NAMES = {"System", "12-hour", "24-hour"};
     static final String[] LABEL_NAMES = {"Always", "On focus"};
     static final String[] MOTION_NAMES = {"Off", "On"};
 
-    private static final float[] CARD_WIDTHS_DP = {112, 128, 152};
+    private static final float[] CARD_SCALES = {0.85f, 1f, 1.18f};
     private static final float[] TEXT_SCALES = {1f, 1.15f, 1.3f};
 
     private final SharedPreferences sp;
 
     Prefs(Context c) {
         sp = c.getSharedPreferences("launcher", Context.MODE_PRIVATE);
+        // Aurora 4 kept its background as "background": 0 Dynamic, 1 Aurora, 2 Dark, 3 Pure black. Translate once.
+        if (!sp.contains(BACKGROUND) && sp.contains("background")) {
+            int old = sp.getInt("background", 0);
+            int now = old == 3 ? Wallpaper.BLACK : old == 2 ? Wallpaper.SOLID : Wallpaper.NEBULA;
+            sp.edit().putInt(BACKGROUND, now).remove("background").apply();
+        }
     }
 
     int rev() {
@@ -56,7 +72,9 @@ final class Prefs {
     int get(String key) {
         switch (key) {
             case CARD_SIZE:
-            case LABELS: return sp.getInt(key, 1);
+            case LABELS:
+            case BG_BLUR: return sp.getInt(key, 1);
+            case BG_DIM: return sp.getInt(key, 1);
             case NL_WARMTH:
             case NL_STRENGTH: return sp.getInt(key, 50);
             default: return sp.getInt(key, 0);
@@ -71,26 +89,31 @@ final class Prefs {
         set(key, (get(key) + 1) % count);
     }
 
-    int accentColor() {
-        return ACCENT_COLORS[get(ACCENT) % ACCENT_COLORS.length];
+    /** The background in use: a picture that no longer exists counts as Nebula. */
+    int background(Context c) {
+        int b = get(BACKGROUND) % 4;
+        return b == Wallpaper.IMAGE && !Wallpaper.file(c, wallpaperFile()).exists() ? Wallpaper.NEBULA : b;
     }
 
-    float cardWidthDp() {
-        return CARD_WIDTHS_DP[get(CARD_SIZE) % CARD_WIDTHS_DP.length];
+    /** The chosen custom wallpaper file name, or empty for a built-in background. */
+    String wallpaperFile() {
+        return sp.getString("wallpaperFile", "");
+    }
+
+    void setWallpaper(int background, String file) {
+        save(sp.edit().putInt(BACKGROUND, background).putString("wallpaperFile", file == null ? "" : file));
+    }
+
+    float cardScale() {
+        return CARD_SCALES[get(CARD_SIZE) % CARD_SCALES.length];
     }
 
     float textScale() {
         return TEXT_SCALES[get(TEXT_SIZE) % TEXT_SCALES.length];
     }
 
-    /** AuroraView mode for the chosen background: Dynamic and Midnight are flat midnight, Aurora drifts, Pure black. */
-    int backdropMode() {
-        int b = get(BACKGROUND) % BACKGROUND_NAMES.length;
-        return b == 1 ? AuroraView.AURORA : b == 3 ? AuroraView.BLACK : AuroraView.MIDNIGHT;
-    }
-
-    boolean dynamicArt() {
-        return get(BACKGROUND) % BACKGROUND_NAMES.length == 0;
+    int dimPercent() {
+        return BG_DIM_STEPS[get(BG_DIM) % BG_DIM_STEPS.length];
     }
 
     boolean reduceMotion() {

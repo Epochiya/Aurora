@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.util.DisplayMetrics;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -33,10 +34,22 @@ final class AppEntry {
         this.key = component.flattenToShortString();
         this.packageName = ai.packageName;
         this.label = String.valueOf(ri.loadLabel(pm));
-        this.banner = ai.loadBanner(pm);
-        this.icon = ri.loadIcon(pm);
+        int bannerRes = ai.banner != 0 ? ai.banner : ai.applicationInfo.banner;
+        Drawable sharpBanner = bannerRes == 0 ? null : sharp(pm, ai.applicationInfo, bannerRes);
+        this.banner = sharpBanner != null ? sharpBanner : ai.loadBanner(pm);
+        Drawable sharpIcon = ri.getIconResource() == 0 ? null : sharp(pm, ai.applicationInfo, ri.getIconResource());
+        this.icon = sharpIcon != null ? sharpIcon : ri.loadIcon(pm);
         this.system = (ai.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
         this.leanback = leanback;
+    }
+
+    /** The highest-density version of an app's artwork, so big cards on a 1080p TV stay crisp. */
+    private static Drawable sharp(PackageManager pm, ApplicationInfo app, int res) {
+        try {
+            return pm.getResourcesForApplication(app).getDrawableForDensity(res, DisplayMetrics.DENSITY_XXXHIGH, null);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     Intent launchIntent() {

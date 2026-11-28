@@ -1,37 +1,52 @@
 package com.epochiya.aurora;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.Interpolator;
+import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * A square-cut 16:9 app tile. Unfocused tiles sit back slightly; the focused one grows, lifts on a shadow in the
- * ground's own dark, and gets an accent ring with a light inner edge the instant focus arrives.
+ * An app tile. Glass: rounded, glowing in the accent when focused, with a sweep of light. Terminal: square, a 2px
+ * frame that turns accent, the name prefixed with a prompt. Artwork is never blown up past what it can hold.
  */
 final class AppCard extends LinearLayout {
-    private static final Interpolator EASE = new DecelerateInterpolator(2.2f);
-    private static final float RESTING_ALPHA = 0.8f;
-
     interface FocusListener {
         void onCardFocused(AppCard card);
     }
 
     final AppEntry app;
+    final FrameLayout tile;
+    private final Ui ui;
+    private final boolean selfScale;
+    private final float focusScale;
 
-    AppCard(Context c, Ui ui, AppEntry app, int width, int accent, boolean labelsOnFocus, boolean reduceMotion,
+    /**
+     * @param selfScale false when a parent (the carousel) sizes cards itself
+     * @param labelMode 0 never, 1 on focus, 2 always
+     */
+    AppCard(Context c, Ui ui, AppEntry app, int width, boolean wideArt, int labelMode, boolean selfScale,
             FocusListener listener) {
         super(c);
         this.app = app;
+        this.ui = ui;
+        this.selfScale = selfScale;
+        this.focusScale = ui.s.glass ? 1.1f : 1.04f;
+        Ui.Style s = ui.s;
         setOrientation(VERTICAL);
         setFocusable(true);
         setClickable(true);
@@ -39,49 +54,41 @@ final class AppCard extends LinearLayout {
         setClipToPadding(false);
         setContentDescription(app.label);
         Ui.noDefaultHighlight(this);
-        setAlpha(RESTING_ALPHA);
 
-        int height = Math.round(width * 9f / 16f);
-        final FrameLayout tile = new FrameLayout(c);
-        tile.setBackground(ui.surface(Ui.PAPER_3));
+        int height = Math.round(width * (wideArt ? 9f / 16f : 1f));
+        tile = new FrameLayout(c);
+        tile.setBackground(ui.surface(s.glass ? Ui.withAlpha(s.fg, 0x12) : s.control, s.rCard, s.glass ? 0 : s.panelBorder));
         tile.setClipToOutline(true);
-        if (android.os.Build.VERSION.SDK_INT >= 28) {
-            tile.setOutlineSpotShadowColor(Ui.SHADOW);
-            tile.setOutlineAmbientShadowColor(Ui.SHADOW);
+        if (Build.VERSION.SDK_INT >= 28 && s.glow) {
+            tile.setOutlineSpotShadowColor(ui.accent);
+            tile.setOutlineAmbientShadowColor(ui.accent);
         }
+        tile.addView(new Artwork(c, ui, app, wideArt), new FrameLayout.LayoutParams(-1, -1));
 
-        ImageView image = new ImageView(c);
-        if (app.banner != null) {
-            image.setImageDrawable(app.banner);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            tile.addView(image, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        } else {
-            image.setImageDrawable(app.icon);
-            int s = Math.round(height * 0.55f);
-            tile.addView(image, new FrameLayout.LayoutParams(s, s, Gravity.CENTER));
+        final View sheen = new View(c);
+        final int sheenWidth = Math.round(width * 0.42f);
+        if (s.glass) {
+            sheen.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0, Ui.SHEEN, 0}));
+            sheen.setRotation(18f);
+            tile.addView(sheen, new FrameLayout.LayoutParams(sheenWidth, Math.round(height * 1.8f), Gravity.CENTER_VERTICAL));
+            sheen.setTranslationX(-sheenWidth * 1.5f);
         }
         addView(tile, new LayoutParams(width, height));
 
-        final TextView label = ui.text(14, Ui.MUTED, true);
+        final TextView label = ui.text(15, s.muted, true);
         label.setText(app.label);
         label.setSingleLine();
         label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setGravity(Gravity.START);
-        label.setPadding(0, ui.dp(10), ui.dp(4), 0);
-        if (labelsOnFocus) label.setAlpha(0f);
-        addView(label, new LayoutParams(width, LayoutParams.WRAP_CONTENT));
+        label.setPadding(ui.dp(2), ui.dp(12), ui.dp(4), 0);
+        label.setGravity(wideArt ? Gravity.START : Gravity.CENTER_HORIZONTAL);
+        if (labelMode == 1) label.setAlpha(0f);
+        if (labelMode > 0) addView(label, new LayoutParams(width, LayoutParams.WRAP_CONTENT));
 
-        // Accent ring with a light inner edge: readable on dark, white and colorful banners alike.
-        GradientDrawable outer = new GradientDrawable();
-        outer.setCornerRadius(Ui.RADIUS);
-        outer.setStroke(ui.dp(4), accent);
-        GradientDrawable inner = new GradientDrawable();
-        inner.setCornerRadius(Ui.RADIUS);
-        inner.setStroke(ui.dp(2), Ui.FOCUS_EDGE);
-        final LayerDrawable ring = new LayerDrawable(new Drawable[]{outer, inner});
-        int inset = ui.dp(4);
-        ring.setLayerInset(1, inset, inset, inset, inset);
-        final float lift = ui.dp(16);
+        // The focus ring appears the instant focus lands. It is a solid band whose outer edge is exactly the tile's
+        // rounded edge, so artwork can never peek out at the corners; glass styles add a thin light inner edge.
+        final Drawable focusRing = new Ui.Ring(ui.accent, ui.px(s.glass ? 4 : 3), ui.px(s.rCard),
+                s.glass ? Ui.EDGE_LIGHT : 0, s.glass ? ui.px(1) : 0);
+        final float lift = ui.dp(s.glow ? 24 : 0);
 
         // Pointing at a card (Synced's touchpad pointer, or a mouse) selects it, like moving there with the D-pad.
         setOnHoverListener((v, e) -> {
@@ -90,23 +97,103 @@ final class AppCard extends LinearLayout {
         });
 
         setOnFocusChangeListener((v, focused) -> {
-            // The ring, the lift and the label color change at once; only the scale eases.
-            tile.setForeground(focused ? ring : null);
+            tile.setForeground(focused ? focusRing : null);
             setTranslationZ(focused ? lift : 0);
             tile.setElevation(focused ? lift : 0);
-            label.setTextColor(focused ? Ui.INK : Ui.MUTED);
-            float scale = focused ? (reduceMotion ? 1f : 1.1f) : 1f;
-            if (reduceMotion) {
-                setScaleX(scale);
-                setScaleY(scale);
-                setAlpha(focused ? 1f : RESTING_ALPHA);
-                if (labelsOnFocus) label.setAlpha(focused ? 1f : 0f);
-            } else {
-                animate().scaleX(scale).scaleY(scale).alpha(focused ? 1f : RESTING_ALPHA)
-                        .setDuration(180).setInterpolator(EASE).start();
-                if (labelsOnFocus) label.animate().alpha(focused ? 1f : 0f).setDuration(140).start();
+            label.setTextColor(focused ? s.fg : s.muted);
+            label.setText(s.mono && focused ? "> " + app.label : app.label);
+            if (this.selfScale) Ui.focusScale(this, focused, ui.reduceMotion ? 1.04f : focusScale, ui.reduceMotion);
+            if (labelMode == 1) {
+                if (ui.reduceMotion) label.setAlpha(focused ? 1f : 0f);
+                else label.animate().alpha(focused ? 1f : 0f).setDuration(Ui.DUR).setInterpolator(Ui.EMPHASIZED).start();
+            }
+            if (s.glass && !ui.reduceMotion) {
+                sheen.animate().cancel();
+                sheen.setTranslationX(-sheenWidth * 1.5f);
+                if (focused) {
+                    sheen.animate().translationX(width + sheenWidth * 0.5f).setStartDelay(90).setDuration(720)
+                            .setInterpolator(Ui.DECEL).start();
+                }
             }
             if (focused && listener != null) listener.onCardFocused(this);
         });
+    }
+
+    /** OK down dips the card in; OK up lets it spring back as the app opens. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (selfScale && !ui.reduceMotion && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                animate().scaleX(focusScale * 0.94f).scaleY(focusScale * 0.94f).setDuration(Ui.DUR_FAST)
+                        .setInterpolator(Ui.EMPHASIZED).start();
+            } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                Ui.focusScale(this, isFocused(), focusScale, false);
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    /**
+     * Draws an app's artwork as sharp as it can be. A banner fills the tile when it has enough pixels; when it is
+     * small, the tile takes the banner's own edge color and the banner sits in the middle at a size it can hold.
+     * Apps without a banner show their (high-density) icon on the tile.
+     */
+    static final class Artwork extends View {
+        private static final float MAX_UPSCALE = 1.35f;
+        private final Drawable art;
+        private final boolean banner;
+        private final int edge;
+        private final int pixelWidth;
+
+        Artwork(Context c, Ui ui, AppEntry app, boolean wide) {
+            super(c);
+            banner = wide && app.banner != null;
+            art = banner ? app.banner : app.icon;
+            Bitmap bmp = art instanceof BitmapDrawable ? ((BitmapDrawable) art).getBitmap() : null;
+            pixelWidth = bmp == null ? Integer.MAX_VALUE : bmp.getWidth();
+            edge = banner ? edgeColor(small(art)) : 0;
+        }
+
+        /** A tiny rendering of any drawable (bitmap or vector), to read its edge color. */
+        private static Bitmap small(Drawable d) {
+            Bitmap b = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, 32, 18);
+            d.draw(new Canvas(b));
+            return b;
+        }
+
+        private static int edgeColor(Bitmap b) {
+            int w = b.getWidth(), h = b.getHeight();
+            int[] pts = {b.getPixel(1, 1), b.getPixel(w - 2, 1), b.getPixel(1, h - 2), b.getPixel(w - 2, h - 2),
+                    b.getPixel(w / 2, 1), b.getPixel(w / 2, h - 2)};
+            int r = 0, g = 0, bl = 0;
+            for (int p : pts) {
+                r += (p >> 16) & 0xFF;
+                g += (p >> 8) & 0xFF;
+                bl += p & 0xFF;
+            }
+            return 0xFF000000 | ((r / pts.length) << 16) | ((g / pts.length) << 8) | (bl / pts.length);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if (art == null) return;
+            int w = getWidth(), h = getHeight();
+            if (banner) {
+                // Keep the banner's 16:9 shape, never stretch it, and never enlarge it past what its pixels hold;
+                // any space around it takes the banner's own edge color.
+                c.drawColor(edge);
+                float dw = Math.min(w, h * 16f / 9f);
+                if (pixelWidth != Integer.MAX_VALUE) dw = Math.min(dw, pixelWidth * MAX_UPSCALE);
+                float dh = dw * 9f / 16f;
+                art.setBounds(Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round((w + dw) / 2),
+                        Math.round((h + dh) / 2));
+            } else {
+                int s = Math.round(Math.min(w, h) * 0.5f);
+                art.setBounds((w - s) / 2, (h - s) / 2, (w + s) / 2, (h + s) / 2);
+            }
+            art.draw(c);
+        }
     }
 }
