@@ -1,0 +1,116 @@
+package com.epochiya.aurora;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.TextUtils;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** All customization lives here. Every write bumps "rev" so open screens know to rebuild. */
+final class Prefs {
+    static final String REV = "rev";
+    static final String ACCENT = "accent";
+    static final String CARD_SIZE = "cardSize";
+    static final String TEXT_SIZE = "textSize";
+    static final String BACKGROUND = "background";
+    static final String CLOCK = "clock";
+    static final String LABELS = "labels";
+    static final String MOTION = "reduceMotion";
+    static final String[] INT_KEYS = {ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND, CLOCK, LABELS, MOTION};
+
+    static final int[] ACCENT_COLORS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFFB7185, 0xFFFBBF24, 0xFFA3E635};
+    static final String[] ACCENT_NAMES = {"Teal", "Blue", "Violet", "Rose", "Amber", "Lime"};
+    static final String[] CARD_SIZE_NAMES = {"Compact", "Comfortable", "Large"};
+    static final String[] TEXT_SIZE_NAMES = {"Default", "Large", "Extra large"};
+    static final String[] BACKGROUND_NAMES = {"Aurora", "Midnight", "Pure black"};
+    static final String[] CLOCK_NAMES = {"System", "12-hour", "24-hour"};
+    static final String[] LABEL_NAMES = {"Always", "On focus"};
+    static final String[] MOTION_NAMES = {"Off", "On"};
+
+    private static final float[] CARD_WIDTHS_DP = {112, 128, 152};
+    private static final float[] TEXT_SCALES = {1f, 1.15f, 1.3f};
+
+    private final SharedPreferences sp;
+
+    Prefs(Context c) {
+        sp = c.getSharedPreferences("launcher", Context.MODE_PRIVATE);
+    }
+
+    int rev() {
+        return sp.getInt(REV, 0);
+    }
+
+    int get(String key) {
+        return sp.getInt(key, CARD_SIZE.equals(key) ? 1 : 0);
+    }
+
+    void set(String key, int value) {
+        save(sp.edit().putInt(key, value));
+    }
+
+    void cycle(String key, int count) {
+        set(key, (get(key) + 1) % count);
+    }
+
+    int accentColor() {
+        return ACCENT_COLORS[get(ACCENT) % ACCENT_COLORS.length];
+    }
+
+    float cardWidthDp() {
+        return CARD_WIDTHS_DP[get(CARD_SIZE) % CARD_WIDTHS_DP.length];
+    }
+
+    float textScale() {
+        return TEXT_SCALES[get(TEXT_SIZE) % TEXT_SCALES.length];
+    }
+
+    boolean reduceMotion() {
+        return get(MOTION) == 1;
+    }
+
+    boolean labelsOnFocus() {
+        return get(LABELS) == 1;
+    }
+
+    List<String> favorites() {
+        String s = sp.getString("favorites", "");
+        return s.isEmpty() ? new ArrayList<String>() : new ArrayList<>(Arrays.asList(s.split("\n")));
+    }
+
+    void setFavorites(List<String> keys) {
+        save(sp.edit().putString("favorites", TextUtils.join("\n", keys)));
+    }
+
+    Set<String> hidden() {
+        return new HashSet<>(sp.getStringSet("hidden", Collections.<String>emptySet()));
+    }
+
+    void setHidden(Set<String> keys) {
+        save(sp.edit().putStringSet("hidden", keys));
+    }
+
+    boolean seeded() {
+        return sp.getBoolean("seeded", false);
+    }
+
+    void markSeeded() {
+        sp.edit().putBoolean("seeded", true).apply();
+    }
+
+    void listen(SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp.registerOnSharedPreferenceChangeListener(l);
+    }
+
+    void unlisten(SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp.unregisterOnSharedPreferenceChangeListener(l);
+    }
+
+    private void save(SharedPreferences.Editor e) {
+        e.putInt(REV, rev() + 1).apply();
+    }
+}

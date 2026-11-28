@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Make sure the SDK pieces are present
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -d "$ANDROID_HOME/build-tools/34.0.0" ] || "$SDKM" "build-tools;34.0.0"
+          [ -d "$ANDROID_HOME/platforms/android-35" ] || "$SDKM" "platforms;android-35"
+
+      # Optional: add repository secrets AURORA_KEYSTORE_B64 (base64 of the .jks) and AURORA_KS_PASS
+      # so CI builds are signed with the same key as local builds and install as updates.
+      - name: Load signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.AURORA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aurora.jks"
+            echo "AURORA_KEYSTORE=$RUNNER_TEMP/aurora.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        shell: pwsh
+        env:
+          AURORA_KS_PASS: ${{ secrets.AURORA_KS_PASS }}
+        run: ./build.ps1 -VersionCode ${{ github.run_number }} -VersionName "1.${{ github.run_number }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aurora
+          path: build/*.apk
+          if-no-files-found: error
