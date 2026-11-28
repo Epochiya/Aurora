@@ -12,23 +12,39 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** A 16:9 app tile with its name underneath. Grows, lifts and gets an accent ring on focus. */
+/**
+ * A 16:9 app tile. Unfocused tiles sit back slightly; the focused one grows, gets a white ring and an
+ * accent-colored glow, and shows its name.
+ */
 final class AppCard extends LinearLayout {
-    private static final Interpolator EASE = new DecelerateInterpolator(2f);
-    private static final int LABEL_DIM = 0xB3FFFFFF;
+    private static final Interpolator EASE = new DecelerateInterpolator(2.2f);
+    private static final float RESTING_ALPHA = 0.82f;
 
-    AppCard(Context c, Ui ui, AppEntry app, int width, int accent, boolean labelsOnFocus, boolean reduceMotion) {
+    interface FocusListener {
+        void onCardFocused(AppCard card);
+    }
+
+    final AppEntry app;
+
+    AppCard(Context c, Ui ui, AppEntry app, int width, int accent, boolean labelsOnFocus, boolean reduceMotion,
+            FocusListener listener) {
         super(c);
+        this.app = app;
         setOrientation(VERTICAL);
         setFocusable(true);
         setClickable(true);
         setClipChildren(false);
+        setClipToPadding(false);
         setContentDescription(app.label);
+        setAlpha(RESTING_ALPHA);
 
         int height = Math.round(width * 9f / 16f);
         final FrameLayout tile = new FrameLayout(c);
-        tile.setBackground(ui.round(Ui.GLASS, 14));
+        GradientDrawable bg = ui.round(0x26FFFFFF, 16);
+        tile.setBackground(bg);
         tile.setClipToOutline(true);
+        tile.setOutlineSpotShadowColor(accent);
+        tile.setOutlineAmbientShadowColor(accent);
 
         ImageView image = new ImageView(c);
         if (app.banner != null) {
@@ -42,32 +58,37 @@ final class AppCard extends LinearLayout {
         }
         addView(tile, new LayoutParams(width, height));
 
-        final TextView label = ui.text(13, LABEL_DIM, false);
+        final TextView label = ui.text(13, 0xCCFFFFFF, true);
         label.setText(app.label);
         label.setSingleLine();
         label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), 0);
-        if (labelsOnFocus) label.setVisibility(INVISIBLE);
+        label.setGravity(Gravity.CENTER_HORIZONTAL);
+        label.setPadding(ui.dp(4), ui.dp(10), ui.dp(4), 0);
+        if (labelsOnFocus) label.setAlpha(0f);
         addView(label, new LayoutParams(width, LayoutParams.WRAP_CONTENT));
 
         final GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(ui.dp(14));
-        ring.setStroke(ui.dp(3), accent);
-        final float lift = ui.dp(10);
+        ring.setCornerRadius(ui.dp(16));
+        ring.setStroke(ui.dp(3), Color.WHITE);
+        final float lift = ui.dp(18);
 
         setOnFocusChangeListener((v, focused) -> {
             float scale = focused ? (reduceMotion ? 1.04f : 1.1f) : 1f;
             if (reduceMotion) {
                 setScaleX(scale);
                 setScaleY(scale);
+                setAlpha(focused ? 1f : RESTING_ALPHA);
+                if (labelsOnFocus) label.setAlpha(focused ? 1f : 0f);
             } else {
-                animate().scaleX(scale).scaleY(scale).setDuration(170).setInterpolator(EASE).start();
+                animate().scaleX(scale).scaleY(scale).alpha(focused ? 1f : RESTING_ALPHA)
+                        .setDuration(200).setInterpolator(EASE).start();
+                if (labelsOnFocus) label.animate().alpha(focused ? 1f : 0f).setDuration(160).start();
             }
             setTranslationZ(focused ? lift : 0);
             tile.setElevation(focused ? lift : 0);
             tile.setForeground(focused ? ring : null);
-            label.setTextColor(focused ? Color.WHITE : LABEL_DIM);
-            if (labelsOnFocus) label.setVisibility(focused ? VISIBLE : INVISIBLE);
+            label.setTextColor(focused ? Color.WHITE : 0xCCFFFFFF);
+            if (focused && listener != null) listener.onCardFocused(this);
         });
     }
 }

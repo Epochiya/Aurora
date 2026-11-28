@@ -2,11 +2,12 @@
 
 A tiny, ad-free home screen for Android TV / Google TV boxes, built for the Xiaomi TV Box S (2nd gen) but should run on any Android TV 6.0+.
 
-- **Lightweight:** about 30 KB, no libraries, around half the RAM of popular third-party TV launchers.
-- **Modern:** a slowly drifting aurora background, rounded cards that grow and glow on focus, and a live clock with a greeting.
+- **Lightweight:** about 45 KB, no libraries, around half the RAM of popular third-party TV launchers.
+- **Modern:** the focused app's artwork becomes a soft, full-screen backdrop, with its name as a large title. Cards grow with a white ring and an accent glow; the focused row settles mid-screen so nothing gets cut off. Glass chips show Wi-Fi status (OK opens network settings), night light and settings.
+- **Night light and brightness, system-wide:** a warmth slider, strength and extra dimming beyond what the TV allows, plus a schedule. A before/after preview sits next to the sliders. It works like Twilight or f.lux, by drawing a warm see-through layer over every app.
 - **Accessible:** every option works with a D-pad. There are three text sizes, three card sizes, a reduce-motion mode, high-contrast focus states and screen-reader labels.
-- **Customizable:** six accent colors, three backgrounds, 12/24-hour clock and app names always or on focus. You can pin, reorder and hide any app.
-- **No ads, no tracking, no network access.** The only permission is reading whether you're online.
+- **Customizable:** six accent colors, four backgrounds (Dynamic, Aurora, Midnight, Pure black), 12/24-hour clock and app names always or on focus. You can pin, reorder and hide any app.
+- **No ads, no tracking, no network access.** Permissions: network status (for the Wi-Fi chip), and display-over-other-apps plus start-at-boot for the night light.
 
 ## Using it
 
@@ -17,6 +18,8 @@ A tiny, ad-free home screen for Android TV / Google TV boxes, built for the Xiao
 | Settings | **Customize** in the top right |
 | Back to top | Press Home or Back on the home screen |
 | Unhide apps | Customize → Hidden apps |
+| Night light on/off | Moon chip at the top |
+| Night light settings | Hold OK on the moon chip, or Customize → Night light & brightness |
 
 ## Install
 
@@ -27,6 +30,9 @@ adb install Aurora.apk
 adb shell cmd package set-home-activity com.epochiya.aurora/.LauncherActivity
 ```
 
+For the night light, allow Aurora to draw over other apps (Android TV often hides this setting):
+`adb shell appops set com.epochiya.aurora SYSTEM_ALERT_WINDOW allow`
+
 On Google TV, the stock launcher may need to be disabled before the Home button opens Aurora:
 `adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx` (undo with `pm enable`).
 
@@ -36,7 +42,7 @@ On Google TV, the stock launcher may need to be disabled before the Home button 
 adb shell am broadcast -n com.epochiya.aurora/.ConfigReceiver --es favorites com.example.one,com.example.two --ei accent 2
 ```
 
-Keys: `favorites` (package names, in order), `accent` 0-5, `cardSize` 0-2, `textSize` 0-2, `background` 0-2, `clock` 0-2, `labels` 0-1, `reduceMotion` 0-1.
+Keys: `favorites` (package names, in order), `accent` 0-5, `cardSize` 0-2, `textSize` 0-2, `background` 0-3, `nightLight` 0-1, `nlWarmth` / `nlStrength` / `nlDim` 0-100, `nlSchedule` 0-3, `clock` 0-2, `labels` 0-1, `reduceMotion` 0-1.
 Only the ADB shell can send this, because the receiver requires the `DUMP` permission.
 
 ## Build

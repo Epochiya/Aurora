@@ -81,6 +81,9 @@ public class SettingsActivity extends Activity {
         option(ui, accent, "App names", Prefs.LABELS, Prefs.LABEL_NAMES);
         option(ui, accent, "Reduce motion", Prefs.MOTION, Prefs.MOTION_NAMES);
 
+        row(ui, accent, "Night light & brightness", prefs.get(Prefs.NL_ON) == 1 ? "On" : "Off",
+                v -> startActivity(new Intent(this, NightLightActivity.class)));
+
         int hidden = prefs.hidden().size();
         row(ui, accent, "Hidden apps", hidden == 0 ? "None" : hidden + " hidden · OK to show all",
                 v -> prefs.setHidden(new HashSet<String>()));

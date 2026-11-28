@@ -21,13 +21,21 @@ final class Prefs {
     static final String CLOCK = "clock";
     static final String LABELS = "labels";
     static final String MOTION = "reduceMotion";
-    static final String[] INT_KEYS = {ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND, CLOCK, LABELS, MOTION};
+    static final String NL_ON = "nightLight";
+    static final String NL_WARMTH = "nlWarmth";
+    static final String NL_STRENGTH = "nlStrength";
+    static final String NL_DIM = "nlDim";
+    static final String NL_SCHEDULE = "nlSchedule";
+    static final String[] INT_KEYS = {ACCENT, CARD_SIZE, TEXT_SIZE, BACKGROUND, CLOCK, LABELS, MOTION,
+            NL_ON, NL_WARMTH, NL_STRENGTH, NL_DIM, NL_SCHEDULE};
 
     static final int[] ACCENT_COLORS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFFB7185, 0xFFFBBF24, 0xFFA3E635};
     static final String[] ACCENT_NAMES = {"Teal", "Blue", "Violet", "Rose", "Amber", "Lime"};
     static final String[] CARD_SIZE_NAMES = {"Compact", "Comfortable", "Large"};
     static final String[] TEXT_SIZE_NAMES = {"Default", "Large", "Extra large"};
-    static final String[] BACKGROUND_NAMES = {"Aurora", "Midnight", "Pure black"};
+    static final String[] BACKGROUND_NAMES = {"Dynamic", "Aurora", "Midnight", "Pure black"};
+    static final String[] SCHEDULE_NAMES = {"Always on", "8 PM to 7 AM", "10 PM to 7 AM", "Midnight to 7 AM"};
+    static final int[][] SCHEDULE_HOURS = {null, {20, 7}, {22, 7}, {0, 7}};
     static final String[] CLOCK_NAMES = {"System", "12-hour", "24-hour"};
     static final String[] LABEL_NAMES = {"Always", "On focus"};
     static final String[] MOTION_NAMES = {"Off", "On"};
@@ -46,7 +54,13 @@ final class Prefs {
     }
 
     int get(String key) {
-        return sp.getInt(key, CARD_SIZE.equals(key) ? 1 : 0);
+        switch (key) {
+            case CARD_SIZE:
+            case LABELS: return sp.getInt(key, 1);
+            case NL_WARMTH:
+            case NL_STRENGTH: return sp.getInt(key, 50);
+            default: return sp.getInt(key, 0);
+        }
     }
 
     void set(String key, int value) {
