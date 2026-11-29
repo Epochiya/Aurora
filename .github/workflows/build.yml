@@ -13,7 +13,10 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      HAS_KEY: ${{ secrets.AURORA_KEYSTORE_B64 != '' }}
+      HAS_KEY: ${{ secrets.SIGNING_KEYSTORE_B64 != '' }}
+      # The certificate every Aurora release so far is signed with. A release signed with anything else
+      # could never install over the one on the TV, so it is never published.
+      EXPECTED_CERT: 438a82a2b5a4dee5a79b3f1109560e451f506618df8c9c7f25a8782bd6a2170c
     steps:
       - uses: actions/checkout@v4
 
@@ -28,22 +31,22 @@ jobs:
           [ -d "$ANDROID_HOME/build-tools/34.0.0" ] || "$SDKM" "build-tools;34.0.0"
           [ -d "$ANDROID_HOME/platforms/android-35" ] || "$SDKM" "platforms;android-35"
 
-      # Optional: add repository secrets AURORA_KEYSTORE_B64 (base64 of the .jks) and AURORA_KS_PASS
-      # so CI builds are signed with the same key as local builds and install as updates.
+      # Repository secrets SIGNING_KEYSTORE_B64 (base64 of the .jks) and SIGNING_PASS sign the build.
       - name: Load signing key
         env:
-          KEYSTORE_B64: ${{ secrets.AURORA_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aurora.jks"
             echo "AURORA_KEYSTORE=$RUNNER_TEMP/aurora.jks" >> "$GITHUB_ENV"
           fi
 
+      # Version codes continue above the hand-made 6.0 release (versionCode 500), so every CI release updates it.
       - name: Build
         shell: pwsh
         env:
-          AURORA_KS_PASS: ${{ secrets.AURORA_KS_PASS }}
-        run: ./build.ps1 -VersionCode ${{ github.run_number }} -VersionName "1.${{ github.run_number }}"
+          AURORA_KS_PASS: ${{ secrets.SIGNING_PASS }}
+        run: ./build.ps1 -VersionCode (600 + ${{ github.run_number }}) -VersionName "6.${{ github.run_number }}"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -51,14 +54,28 @@ jobs:
           path: build/*.apk
           if-no-files-found: error
 
-      # Releases must always be signed with the same key, or the TV refuses the update. So publish only
-      # when the permanent key is configured (repository secrets AURORA_KEYSTORE_B64 + AURORA_KS_PASS).
+      - name: Check the signing certificate
+        id: cert
+        if: env.HAS_KEY == 'true'
+        run: |
+          DIGEST=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs build/Aurora.apk \
+            | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "Signed with: $DIGEST"
+          if [ "$DIGEST" = "$EXPECTED_CERT" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The signing secret holds a different key than Aurora's releases. Not publishing."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      # Publish only when the permanent key is configured and the APK really is signed with it.
       - name: Publish release
-        if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
+        if: github.event_name != 'pull_request' && env.HAS_KEY == 'true' && steps.cert.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.${{ github.run_number }}"
+          TAG="v6.${{ github.run_number }}"
           gh release create "$TAG" build/Aurora.apk --title "Aurora $TAG (TV)" \
-            --notes "Aurora home screen for Android TV / Google TV. Install on the TV." \
+            --notes "Aurora home screen for Android TV / Google TV. Install on the TV; it updates the version you have." \
             --target "${{ github.sha }}" --latest
